@@ -1,44 +1,65 @@
-import { useState, type ReactNode } from 'react'
-import { USUARIOS } from '../data/datos'
+import { useEffect, useState, type ReactNode } from 'react'
+import { useAuth } from '../hooks/useContextos'
+import {
+  actualizarUsuario,
+  crearUsuario,
+  eliminarUsuarioApi,
+  listarUsuarios,
+} from '../services/servicios'
 import type { Usuario } from '../types'
-import { CLAVE_USUARIOS, escribirEnStorage, leerDeStorage } from '../utils/storage'
 import { UsuariosCtx } from './contextos'
 
-function cargarUsuarios(): Usuario[] {
-  const guardados = leerDeStorage<Usuario[] | null>(CLAVE_USUARIOS, null)
-  if (guardados === null) {
-    escribirEnStorage(CLAVE_USUARIOS, USUARIOS)
-    return USUARIOS.slice()
-  }
-  return guardados
-}
-
 export function UsuariosProvider({ children }: { children: ReactNode }) {
-  const [usuarios, setUsuarios] = useState<Usuario[]>(cargarUsuarios)
+  const { sesion } = useAuth()
+  const esAdmin = sesion?.tipoUsuario === 'Administrador'
+  const [cargados, setCargados] = useState<Usuario[]>([])
+  const [listo, setListo] = useState(false)
+  const usuarios = esAdmin ? cargados : []
+  const cargando = esAdmin && !listo
 
-  function actualizar(lista: Usuario[]) {
-    setUsuarios(lista)
-    escribirEnStorage(CLAVE_USUARIOS, lista)
+  useEffect(() => {
+    if (!esAdmin) return
+    let activo = true
+    listarUsuarios()
+      .then((lista) => {
+        if (activo) setCargados(lista)
+      })
+      .catch((error) => console.error('No se pudo cargar los usuarios', error))
+      .finally(() => {
+        if (activo) setListo(true)
+      })
+    return () => {
+      activo = false
+    }
+  }, [esAdmin])
+
+  function setUsuarios(lista: Usuario[]) {
+    setCargados(lista)
   }
 
   function buscarUsuario(run: string) {
     return usuarios.find((u) => u.run === run)
   }
 
-  function guardarUsuario(usuario: Usuario, esEdicion: boolean, runOriginal: string) {
+  async function guardarUsuario(usuario: Usuario, esEdicion: boolean, runOriginal: string) {
     if (esEdicion) {
-      actualizar(usuarios.map((u) => (u.run === runOriginal ? usuario : u)))
+      const guardado = await actualizarUsuario(runOriginal, usuario)
+      setUsuarios(usuarios.map((u) => (u.run === runOriginal ? guardado : u)))
     } else {
-      actualizar([...usuarios, usuario])
+      const guardado = await crearUsuario(usuario)
+      setUsuarios([...usuarios, guardado])
     }
   }
 
-  function eliminarUsuario(run: string) {
-    actualizar(usuarios.filter((u) => u.run !== run))
+  async function eliminarUsuario(run: string) {
+    await eliminarUsuarioApi(run)
+    setUsuarios(usuarios.filter((u) => u.run !== run))
   }
 
   return (
-    <UsuariosCtx.Provider value={{ usuarios, buscarUsuario, guardarUsuario, eliminarUsuario }}>
+    <UsuariosCtx.Provider
+      value={{ usuarios, cargando, buscarUsuario, guardarUsuario, eliminarUsuario }}
+    >
       {children}
     </UsuariosCtx.Provider>
   )

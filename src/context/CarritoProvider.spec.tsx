@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react'
 import { useCarrito } from '../hooks/useContextos'
-import { renderConApp } from '../test/utils'
+import { renderConApp, SESION_CLIENTE } from '../test/utils'
 import type { CarritoContexto } from './contextos'
 
 let carrito: CarritoContexto
@@ -10,9 +10,9 @@ function Sonda() {
 }
 
 describe('CarritoProvider', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear()
-    renderConApp(<Sonda />)
+    await renderConApp(<Sonda />)
   })
 
   it('parte vacio', () => {
@@ -81,32 +81,37 @@ describe('CarritoProvider', () => {
   })
 
   describe('cupones', () => {
-    it('aplica un cupon valido (sin importar mayusculas) y descuenta', () => {
+    beforeEach(async () => {
+      localStorage.clear()
+      await renderConApp(<Sonda />, { sesion: SESION_CLIENTE })
+    })
+
+    it('aplica un cupon valido (sin importar mayusculas) y descuenta', async () => {
       act(() => void carrito.agregar('SE001', 2))
-      act(() => void carrito.aplicarCupon(' express10 '))
+      await act(async () => void (await carrito.aplicarCupon(' express10 ')))
       expect(carrito.cupon?.codigo).toBe('EXPRESS10')
       expect(carrito.descuento).toBe(1000)
       expect(carrito.total).toBe(9000)
     })
-    it('rechaza un cupon invalido', () => {
+    it('rechaza un cupon invalido', async () => {
       act(() => void carrito.agregar('SE001', 1))
       let ok = true
-      act(() => {
-        ok = carrito.aplicarCupon('NOEXISTE')
+      await act(async () => {
+        ok = await carrito.aplicarCupon('NOEXISTE')
       })
       expect(ok).toBe(false)
       expect(carrito.cupon).toBeNull()
     })
-    it('no deja aplicar cupon con el carrito vacio', () => {
+    it('no deja aplicar cupon con el carrito vacio', async () => {
       let ok = true
-      act(() => {
-        ok = carrito.aplicarCupon('DUOC15')
+      await act(async () => {
+        ok = await carrito.aplicarCupon('DUOC15')
       })
       expect(ok).toBe(false)
     })
-    it('vaciar el carrito quita el cupon', () => {
+    it('vaciar el carrito quita el cupon', async () => {
       act(() => void carrito.agregar('SE001', 1))
-      act(() => void carrito.aplicarCupon('FLOTA20'))
+      await act(async () => void (await carrito.aplicarCupon('FLOTA20')))
       act(() => carrito.vaciar())
       expect(carrito.cupon).toBeNull()
     })
@@ -114,10 +119,10 @@ describe('CarritoProvider', () => {
 })
 
 describe('CarritoProvider: carga inicial', () => {
-  it('recupera el carrito guardado en localStorage', () => {
+  it('recupera el carrito guardado en localStorage', async () => {
     localStorage.clear()
     localStorage.setItem('ed_carrito', JSON.stringify([{ codigo: 'SE002', cantidad: 3 }]))
-    renderConApp(<Sonda />)
+    await renderConApp(<Sonda />)
     expect(carrito.unidades).toBe(3)
     expect(carrito.subtotal).toBe(30000)
   })

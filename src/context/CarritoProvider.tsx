@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { CUPONES } from '../data/datos'
+import { ErrorApi } from '../services/api'
+import { buscarCupon } from '../services/servicios'
 import { useAvisos, useProductos } from '../hooks/useContextos'
 import type { Cupon, ItemCarrito, LineaCarrito } from '../types'
 import { CLAVE_CARRITO, escribirEnStorage, leerDeStorage } from '../utils/storage'
@@ -26,7 +27,7 @@ export function CarritoProvider({ children }: { children: ReactNode }) {
 
   const unidades = items.reduce((suma, item) => suma + item.cantidad, 0)
   const subtotal = lineas.reduce((suma, linea) => suma + linea.subtotal, 0)
-  const descuento = cupon ? subtotal * cupon.descuento : 0
+  const descuento = cupon ? Math.round(subtotal * cupon.descuento) : 0
   const total = subtotal - descuento
 
   function agregar(codigo: string, cantidad: number): boolean {
@@ -87,19 +88,26 @@ export function CarritoProvider({ children }: { children: ReactNode }) {
     setCupon(null)
   }
 
-  function aplicarCupon(codigoCupon: string): boolean {
-    const encontrado = CUPONES.find((c) => c.codigo === codigoCupon.trim().toUpperCase())
-    if (!encontrado) {
-      mostrarAviso('El cupon ingresado no es valido.', 'danger')
-      return false
-    }
+  async function aplicarCupon(codigoCupon: string): Promise<boolean> {
     if (subtotal === 0) {
       mostrarAviso('Agrega productos antes de aplicar un cupon.', 'warning')
       return false
     }
-    setCupon(encontrado)
-    mostrarAviso('Cupon aplicado: ' + encontrado.descripcion, 'success')
-    return true
+    try {
+      const encontrado = await buscarCupon(codigoCupon.trim().toUpperCase())
+      setCupon(encontrado)
+      mostrarAviso('Cupon aplicado: ' + encontrado.descripcion, 'success')
+      return true
+    } catch (error) {
+      if (error instanceof ErrorApi && error.estado === 401) {
+        mostrarAviso('Inicia sesion para aplicar un cupon de descuento.', 'warning')
+      } else if (error instanceof ErrorApi && error.estado === 404) {
+        mostrarAviso('El cupon ingresado no es valido.', 'danger')
+      } else {
+        mostrarAviso('No se pudo validar el cupon. Intenta nuevamente.', 'danger')
+      }
+      return false
+    }
   }
 
   return (

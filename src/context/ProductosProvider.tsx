@@ -1,45 +1,64 @@
-import { useState, type ReactNode } from 'react'
-import { PRODUCTOS } from '../data/datos'
+import { useEffect, useState, type ReactNode } from 'react'
+import {
+  actualizarProducto,
+  crearProducto,
+  eliminarProductoApi,
+  listarProductos,
+} from '../services/servicios'
 import type { Producto } from '../types'
-import { CLAVE_PRODUCTOS, escribirEnStorage, leerDeStorage } from '../utils/storage'
 import { ProductosCtx } from './contextos'
 
-function cargarProductos(): Producto[] {
-  const guardados = leerDeStorage<Producto[] | null>(CLAVE_PRODUCTOS, null)
-  if (guardados === null) {
-    escribirEnStorage(CLAVE_PRODUCTOS, PRODUCTOS)
-    return PRODUCTOS.slice()
-  }
-  return guardados
-}
-
 export function ProductosProvider({ children }: { children: ReactNode }) {
-  const [productos, setProductos] = useState<Producto[]>(cargarProductos)
+  const [productos, setProductos] = useState<Producto[]>([])
+  const [cargando, setCargando] = useState(true)
 
-  function actualizar(lista: Producto[]) {
-    setProductos(lista)
-    escribirEnStorage(CLAVE_PRODUCTOS, lista)
+  async function recargar() {
+    try {
+      setProductos(await listarProductos())
+    } catch (error) {
+      console.error('No se pudo cargar el catalogo', error)
+    } finally {
+      setCargando(false)
+    }
   }
+
+  useEffect(() => {
+    let activo = true
+    listarProductos()
+      .then((lista) => {
+        if (activo) setProductos(lista)
+      })
+      .catch((error) => console.error('No se pudo cargar el catalogo', error))
+      .finally(() => {
+        if (activo) setCargando(false)
+      })
+    return () => {
+      activo = false
+    }
+  }, [])
 
   function buscarProducto(codigo: string) {
     return productos.find((p) => p.codigo === codigo)
   }
 
-  function guardarProducto(producto: Producto, esEdicion: boolean, codigoOriginal: string) {
+  async function guardarProducto(producto: Producto, esEdicion: boolean, codigoOriginal: string) {
     if (esEdicion) {
-      actualizar(productos.map((p) => (p.codigo === codigoOriginal ? producto : p)))
+      const guardado = await actualizarProducto(codigoOriginal, producto)
+      setProductos(productos.map((p) => (p.codigo === codigoOriginal ? guardado : p)))
     } else {
-      actualizar([...productos, producto])
+      const guardado = await crearProducto(producto)
+      setProductos([...productos, guardado])
     }
   }
 
-  function eliminarProducto(codigo: string) {
-    actualizar(productos.filter((p) => p.codigo !== codigo))
+  async function eliminarProducto(codigo: string) {
+    await eliminarProductoApi(codigo)
+    setProductos(productos.filter((p) => p.codigo !== codigo))
   }
 
   return (
     <ProductosCtx.Provider
-      value={{ productos, buscarProducto, guardarProducto, eliminarProducto }}
+      value={{ productos, cargando, buscarProducto, guardarProducto, eliminarProducto, recargar }}
     >
       {children}
     </ProductosCtx.Provider>

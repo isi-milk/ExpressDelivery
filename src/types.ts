@@ -28,7 +28,7 @@ export interface Usuario {
   region: string
   comuna: string
   direccion: string
-  password: string
+  password?: string
 }
 
 export interface Sesion {
@@ -37,6 +37,7 @@ export interface Sesion {
   apellidos: string
   correo: string
   tipoUsuario: TipoUsuario
+  direccion: string
 }
 
 export interface Region {
@@ -75,3 +76,30 @@ export interface LineaCarrito extends Producto {
 }
 
 export type TipoAviso = 'success' | 'danger' | 'warning'
+
+export interface LineaPedido {
+  codigoProducto: string
+  nombreProducto: string
+  precioUnitario: number
+  cantidad: number
+}
+
+export interface Pedido {
+  id: number
+  runCliente: string
+  nombreCliente: string
+  direccion: string
+  fecha: string
+  estado: string
+  cupon: string | null
+  subtotal: number
+  descuento: number
+  total: number
+  lineas: LineaPedido[]
+}
+
+export interface PeticionPedido {
+  direccion: string
+  cupon?: string
+  items: { codigoProducto: string; cantidad: number }[]
+}
