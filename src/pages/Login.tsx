@@ -2,19 +2,20 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Campo } from '../components/Campo'
 import { ResultadoForm, type Resultado } from '../components/ResultadoForm'
-import { useAuth, useUsuarios } from '../hooks/useContextos'
+import { useAuth } from '../hooks/useContextos'
 import { useFormulario } from '../hooks/useFormulario'
+import { mensajeDe } from '../services/api'
 import { validarCorreo, validarPassword } from '../utils/validaciones'
 
 const INICIAL = { correo: '', password: '' }
 
 export function Login() {
-  const { usuarios } = useUsuarios()
   const { iniciarSesion } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const aviso = (location.state as { aviso?: string } | null)?.aviso
   const [resultado, setResultado] = useState<Resultado | null>(null)
+  const [enviando, setEnviando] = useState(false)
   const temporizador = useRef<number | undefined>(undefined)
 
   const f = useFormulario(INICIAL, {
@@ -24,29 +25,27 @@ export function Login() {
 
   useEffect(() => () => window.clearTimeout(temporizador.current), [])
 
-  function enviar(evento: FormEvent) {
+  async function enviar(evento: FormEvent) {
     evento.preventDefault()
     if (!f.validarTodo()) {
       setResultado({ tipo: 'error', mensaje: 'Corrige los campos marcados en rojo.' })
       return
     }
-    const usuario = usuarios.find(
-      (u) =>
-        u.correo.toLowerCase() === f.valores.correo.trim().toLowerCase() &&
-        u.password === f.valores.password,
-    )
-    if (!usuario) {
-      setResultado({ tipo: 'error', mensaje: 'El correo o la contrasena no son correctos.' })
-      return
+    setEnviando(true)
+    try {
+      const sesion = await iniciarSesion(f.valores.correo.trim(), f.valores.password)
+      setResultado({
+        tipo: 'exito',
+        mensaje: 'Bienvenido/a ' + sesion.nombre + '. Tu perfil es ' + sesion.tipoUsuario + '. Redirigiendo...',
+      })
+      temporizador.current = window.setTimeout(() => {
+        navigate(sesion.tipoUsuario === 'Cliente' ? '/' : '/admin')
+      }, 1500)
+    } catch (error) {
+      setResultado({ tipo: 'error', mensaje: mensajeDe(error) })
+    } finally {
+      setEnviando(false)
     }
-    iniciarSesion(usuario)
-    setResultado({
-      tipo: 'exito',
-      mensaje: 'Bienvenido/a ' + usuario.nombre + '. Tu perfil es ' + usuario.tipoUsuario + '. Redirigiendo...',
-    })
-    temporizador.current = window.setTimeout(() => {
-      navigate(usuario.tipoUsuario === 'Cliente' ? '/' : '/admin')
-    }, 1500)
   }
 
   return (
@@ -94,7 +93,7 @@ export function Login() {
               />
 
               <div className="d-grid">
-                <button type="submit" className="btn btn-ed">Iniciar sesion</button>
+                <button type="submit" className="btn btn-ed" disabled={enviando}>Iniciar sesion</button>
               </div>
               <ResultadoForm resultado={resultado} />
             </form>

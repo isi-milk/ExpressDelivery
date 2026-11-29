@@ -1,18 +1,24 @@
 import { Link } from 'react-router-dom'
-import { useAuth, useUsuarios } from '../../hooks/useContextos'
+import { useAuth, useAvisos, useUsuarios } from '../../hooks/useContextos'
+import { mensajeDe } from '../../services/api'
 import type { Usuario } from '../../types'
 
 export function UsuariosAdmin() {
-  const { usuarios, eliminarUsuario } = useUsuarios()
+  const { usuarios, cargando, eliminarUsuario } = useUsuarios()
+  const { mostrarAviso } = useAvisos()
   const { sesion } = useAuth()
 
-  function confirmarBorrar(usuario: Usuario) {
+  async function confirmarBorrar(usuario: Usuario) {
     if (sesion && sesion.run === usuario.run) {
       alert('No puedes eliminar el usuario con el que iniciaste sesion.')
       return
     }
-    if (confirm('Eliminar al usuario ' + usuario.nombre + ' ' + usuario.apellidos + '?')) {
-      eliminarUsuario(usuario.run)
+    if (!confirm('Eliminar al usuario ' + usuario.nombre + ' ' + usuario.apellidos + '?')) return
+    try {
+      await eliminarUsuario(usuario.run)
+      mostrarAviso('El usuario ' + usuario.nombre + ' fue eliminado.', 'success')
+    } catch (error) {
+      mostrarAviso(mensajeDe(error), 'danger')
     }
   }
 
@@ -22,7 +28,7 @@ export function UsuariosAdmin() {
       <header className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
           <h1 className="h3 mb-0">Usuarios</h1>
-          <span className="small text-muted">{usuarios.length} usuarios</span>
+          <span className="small text-muted">{cargando ? 'Cargando usuarios...' : usuarios.length + ' usuarios'}</span>
         </div>
         <Link to="/admin/usuarios/nuevo" className="btn btn-ed">Nuevo usuario</Link>
       </header>

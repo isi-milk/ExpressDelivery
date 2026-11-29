@@ -11,7 +11,7 @@ export function RutaProtegida({ roles, children }: { roles: TipoUsuario[]; child
       <Navigate
         to="/login"
         replace
-        state={{ aviso: 'Debes iniciar sesion para acceder al panel de administracion.' }}
+        state={{ aviso: 'Debes iniciar sesion para acceder a esta seccion.' }}
       />
     )
   }

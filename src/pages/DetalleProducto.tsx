@@ -8,11 +8,19 @@ import { formatearPrecio } from '../utils/formato'
 
 export function DetalleProducto() {
   const { codigo = '' } = useParams()
-  const { productos, buscarProducto } = useProductos()
+  const { productos, cargando, buscarProducto } = useProductos()
   const { agregar } = useCarrito()
   const [cantidad, setCantidad] = useState('1')
 
   const producto = buscarProducto(codigo)
+
+  if (cargando) {
+    return (
+      <section aria-label="Detalle del producto">
+        <p>Cargando producto...</p>
+      </section>
+    )
+  }
 
   if (!producto) {
     return (

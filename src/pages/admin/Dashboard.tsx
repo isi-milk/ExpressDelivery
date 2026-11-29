@@ -1,19 +1,36 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FLOTA } from '../../data/datos'
 import { useAuth, useProductos, useUsuarios } from '../../hooks/useContextos'
+import { listarTodosLosPedidos } from '../../services/servicios'
 
 export function Dashboard() {
   const { productos } = useProductos()
   const { usuarios } = useUsuarios()
   const { sesion } = useAuth()
   const esAdmin = sesion?.tipoUsuario === 'Administrador'
+  const [totalPedidos, setTotalPedidos] = useState<number | null>(null)
+
+  useEffect(() => {
+    let activo = true
+    listarTodosLosPedidos()
+      .then((lista) => {
+        if (activo) setTotalPedidos(lista.length)
+      })
+      .catch(() => undefined)
+    return () => {
+      activo = false
+    }
+  }, [])
 
   const enCritico = productos.filter((p) => p.stockCritico > 0 && p.stock <= p.stockCritico)
   const disponibles = FLOTA.filter((v) => v.estado === 'Disponible')
 
   const kpis = [
     { valor: productos.length, etiqueta: 'Productos publicados' },
-    { valor: usuarios.length, etiqueta: 'Usuarios registrados' },
+    esAdmin
+      ? { valor: usuarios.length, etiqueta: 'Usuarios registrados' }
+      : { valor: totalPedidos ?? '-', etiqueta: 'Pedidos registrados' },
     { valor: enCritico.length, etiqueta: 'Productos en stock critico' },
     { valor: disponibles.length + ' / ' + FLOTA.length, etiqueta: 'Vehiculos disponibles' },
   ]

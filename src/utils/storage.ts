@@ -1,7 +1,6 @@
-export const CLAVE_PRODUCTOS = 'ed_productos'
-export const CLAVE_USUARIOS = 'ed_usuarios'
 export const CLAVE_CARRITO = 'ed_carrito'
 export const CLAVE_SESION = 'ed_sesion'
+export const CLAVE_TOKENS = 'ed_tokens'
 
 export function leerDeStorage<T>(clave: string, valorPorDefecto: T): T {
   try {

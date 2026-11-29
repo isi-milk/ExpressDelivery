@@ -1,16 +1,22 @@
 import { Link } from 'react-router-dom'
 import { CATEGORIAS } from '../../data/datos'
-import { useAuth, useProductos } from '../../hooks/useContextos'
+import { useAuth, useAvisos, useProductos } from '../../hooks/useContextos'
+import { mensajeDe } from '../../services/api'
 import { formatearPrecio } from '../../utils/formato'
 
 export function ProductosAdmin() {
-  const { productos, eliminarProducto } = useProductos()
+  const { productos, cargando, eliminarProducto } = useProductos()
+  const { mostrarAviso } = useAvisos()
   const { sesion } = useAuth()
   const esAdmin = sesion?.tipoUsuario === 'Administrador'
 
-  function confirmarBorrar(codigo: string, nombre: string) {
-    if (confirm('Eliminar el producto ' + nombre + '? Esta accion no se puede deshacer.')) {
-      eliminarProducto(codigo)
+  async function confirmarBorrar(codigo: string, nombre: string) {
+    if (!confirm('Eliminar el producto ' + nombre + '? Esta accion no se puede deshacer.')) return
+    try {
+      await eliminarProducto(codigo)
+      mostrarAviso('El producto ' + nombre + ' fue eliminado.', 'success')
+    } catch (error) {
+      mostrarAviso(mensajeDe(error), 'danger')
     }
   }
 
@@ -20,7 +26,7 @@ export function ProductosAdmin() {
       <header className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
           <h1 className="h3 mb-0">Productos</h1>
-          <span className="small text-muted">{productos.length} productos</span>
+          <span className="small text-muted">{cargando ? 'Cargando productos...' : productos.length + ' productos'}</span>
         </div>
         {esAdmin && <Link to="/admin/productos/nuevo" className="btn btn-ed">Nuevo producto</Link>}
       </header>

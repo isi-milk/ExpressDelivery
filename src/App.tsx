@@ -10,10 +10,12 @@ import { DetalleProducto } from './pages/DetalleProducto'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
 import { NoEncontrado } from './pages/NoEncontrado'
+import { MisPedidos } from './pages/MisPedidos'
 import { Nosotros } from './pages/Nosotros'
 import { Productos } from './pages/Productos'
 import { Registro } from './pages/Registro'
 import { Dashboard } from './pages/admin/Dashboard'
+import { PedidosAdmin } from './pages/admin/PedidosAdmin'
 import { ProductoEditar, ProductoNuevo } from './pages/admin/ProductoForm'
 import { ProductosAdmin } from './pages/admin/ProductosAdmin'
 import { UsuarioEditar, UsuarioNuevo } from './pages/admin/UsuarioForm'
@@ -27,6 +29,14 @@ function App() {
         <Route path="productos" element={<Productos />} />
         <Route path="productos/:codigo" element={<DetalleProducto />} />
         <Route path="carrito" element={<Carrito />} />
+        <Route
+          path="mis-pedidos"
+          element={
+            <RutaProtegida roles={['Administrador', 'Vendedor', 'Cliente']}>
+              <MisPedidos />
+            </RutaProtegida>
+          }
+        />
         <Route path="nosotros" element={<Nosotros />} />
         <Route path="blogs" element={<Blogs />} />
         <Route path="blogs/:id" element={<BlogDetalle />} />
@@ -45,6 +55,7 @@ function App() {
         }
       >
         <Route index element={<Dashboard />} />
+        <Route path="pedidos" element={<PedidosAdmin />} />
         <Route path="productos" element={<ProductosAdmin />} />
         <Route path="productos/:codigo" element={<ProductoEditar />} />
         <Route

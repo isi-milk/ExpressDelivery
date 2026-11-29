@@ -1,22 +1,49 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ImagenProducto } from '../components/ImagenProducto'
-import { useCarrito } from '../hooks/useContextos'
+import { useAuth, useAvisos, useCarrito, useProductos } from '../hooks/useContextos'
+import { mensajeDe } from '../services/api'
+import { crearPedido } from '../services/servicios'
 import { formatearPrecio } from '../utils/formato'
 
 export function Carrito() {
   const { lineas, subtotal, descuento, total, cupon, cambiarCantidad, quitar, vaciar, aplicarCupon } =
     useCarrito()
+  const { sesion } = useAuth()
+  const { mostrarAviso } = useAvisos()
+  const { recargar } = useProductos()
+  const navigate = useNavigate()
   const [codigoCupon, setCodigoCupon] = useState('')
+  const [direccion, setDireccion] = useState(sesion?.direccion ?? '')
+  const [procesando, setProcesando] = useState(false)
 
-  function pagar() {
-    const numeroEnvio = 'ED-' + Date.now().toString().slice(-6)
-    alert(
-      'Compra confirmada.\nNumero de seguimiento: ' + numeroEnvio +
-        '\nEstado inicial: Solicitado.\nTotal pagado: ' + formatearPrecio(total),
-    )
-    vaciar()
-    setCodigoCupon('')
+  async function pagar() {
+    if (!sesion) {
+      navigate('/login', { state: { aviso: 'Inicia sesion para finalizar tu compra.' } })
+      return
+    }
+    if (direccion.trim() === '') {
+      mostrarAviso('Ingresa la direccion de entrega.', 'warning')
+      return
+    }
+    setProcesando(true)
+    try {
+      const pedido = await crearPedido({
+        direccion: direccion.trim(),
+        cupon: cupon ? cupon.codigo : undefined,
+        items: lineas.map((l) => ({ codigoProducto: l.codigo, cantidad: l.cantidad })),
+      })
+      vaciar()
+      setCodigoCupon('')
+      await recargar()
+      navigate('/mis-pedidos', {
+        state: { aviso: 'Compra confirmada. Numero de seguimiento: ED-' + pedido.id + '. Estado inicial: Solicitado.' },
+      })
+    } catch (error) {
+      mostrarAviso(mensajeDe(error), 'danger')
+    } finally {
+      setProcesando(false)
+    }
   }
 
   function confirmarVaciar() {
@@ -107,13 +134,23 @@ export function Carrito() {
                 value={codigoCupon}
                 onChange={(e) => setCodigoCupon(e.target.value)}
               />
-              <button className="btn btn-ed-outline" type="button" onClick={() => aplicarCupon(codigoCupon)}>
+              <button className="btn btn-ed-outline" type="button" onClick={() => void aplicarCupon(codigoCupon)}>
                 Aplicar
               </button>
             </div>
             <p className="mensaje-ayuda mb-3">Cupones de prueba: EXPRESS10, FLOTA20 y DUOC15.</p>
 
-            <button className="btn btn-ed w-100" disabled={lineas.length === 0} onClick={pagar}>
+            <label className="form-label" htmlFor="direccion-entrega">Direccion de entrega</label>
+            <textarea
+              className="form-control mb-3"
+              id="direccion-entrega"
+              rows={2}
+              maxLength={300}
+              value={direccion}
+              onChange={(e) => setDireccion(e.target.value)}
+            />
+
+            <button className="btn btn-ed w-100" disabled={lineas.length === 0 || procesando} onClick={() => void pagar()}>
               Pagar
             </button>
           </aside>

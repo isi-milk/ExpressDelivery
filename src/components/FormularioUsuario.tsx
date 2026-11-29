@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { REGIONES, TIPOS_USUARIO } from '../data/datos'
 import { useUsuarios } from '../hooks/useContextos'
+import { ErrorApi, mensajeDe } from '../services/api'
+import { registrar } from '../services/servicios'
 import { useFormulario } from '../hooks/useFormulario'
 import type { Usuario } from '../types'
 import {
@@ -25,9 +27,10 @@ interface Props {
 }
 
 export function FormularioUsuario({ publico, usuarioInicial }: Props) {
-  const { usuarios, guardarUsuario } = useUsuarios()
+  const { guardarUsuario } = useUsuarios()
   const [runOriginal, setRunOriginal] = useState(usuarioInicial?.run ?? '')
   const [resultado, setResultado] = useState<Resultado | null>(null)
+  const [guardando, setGuardando] = useState(false)
   const modoEdicion = usuarioInicial !== undefined
 
   const inicial = {
@@ -60,19 +63,9 @@ export function FormularioUsuario({ publico, usuarioInicial }: Props) {
 
   const region = REGIONES.find((r) => r.nombre === f.valores.region)
 
-  function enviar(evento: FormEvent) {
+  async function enviar(evento: FormEvent) {
     evento.preventDefault()
     const extras: Parameters<typeof f.validarTodo>[0] = {}
-    if (usuarios.some((u) => u.run === f.valores.run && u.run !== runOriginal)) {
-      extras.run = 'Ya existe un usuario registrado con este RUN.'
-    }
-    if (
-      usuarios.some(
-        (u) => u.correo.toLowerCase() === f.valores.correo.trim().toLowerCase() && u.run !== runOriginal,
-      )
-    ) {
-      extras.correo = 'Ya existe un usuario registrado con este correo.'
-    }
     if (!f.validarTodo(extras)) {
       setResultado({ tipo: 'error', mensaje: 'Revisa los campos marcados en rojo antes de continuar.' })
       return
@@ -90,9 +83,26 @@ export function FormularioUsuario({ publico, usuarioInicial }: Props) {
       comuna: v.comuna,
       direccion: v.direccion.trim(),
 
-      password: publico ? v.password : (usuarioInicial?.password ?? 'clave1'),
+      password: publico ? v.password : modoEdicion ? undefined : 'clave1',
     }
-    guardarUsuario(usuario, modoEdicion, runOriginal)
+    setGuardando(true)
+    try {
+      if (publico) {
+        await registrar(usuario)
+      } else {
+        await guardarUsuario(usuario, modoEdicion, runOriginal)
+      }
+    } catch (error) {
+      if (error instanceof ErrorApi) {
+        for (const campo of Object.keys(error.campos)) {
+          if (campo in f.valores) f.setError(campo as keyof typeof f.valores, error.campos[campo])
+        }
+      }
+      setResultado({ tipo: 'error', mensaje: mensajeDe(error) })
+      return
+    } finally {
+      setGuardando(false)
+    }
     setResultado({
       tipo: 'exito',
       mensaje: 'El usuario ' + usuario.nombre + ' ' + usuario.apellidos + ' fue guardado correctamente.',
@@ -283,7 +293,7 @@ export function FormularioUsuario({ publico, usuarioInicial }: Props) {
       {publico ? (
         <>
           <div className="d-grid">
-            <button type="submit" className="btn btn-ed">Registrar</button>
+            <button type="submit" className="btn btn-ed" disabled={guardando}>Registrar</button>
           </div>
           <ResultadoForm resultado={resultado} />
           <p className="small text-center mt-3 mb-0">
@@ -293,7 +303,7 @@ export function FormularioUsuario({ publico, usuarioInicial }: Props) {
       ) : (
         <>
           <div className="d-flex gap-2">
-            <button type="submit" className="btn btn-ed">Guardar usuario</button>
+            <button type="submit" className="btn btn-ed" disabled={guardando}>Guardar usuario</button>
             <Link to="/admin/usuarios" className="btn btn-ed-outline">Cancelar</Link>
           </div>
           <ResultadoForm resultado={resultado} />

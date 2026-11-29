@@ -55,5 +55,13 @@ function EditarUsuarioPagina({ run }: { run: string }) {
 
 export function UsuarioEditar() {
   const { run = '' } = useParams()
+  const { cargando } = useUsuarios()
+  if (cargando) {
+    return (
+      <Marco titulo="Editar usuario">
+        <p className="mb-0">Cargando usuario...</p>
+      </Marco>
+    )
+  }
   return <EditarUsuarioPagina key={run} run={run} />
 }

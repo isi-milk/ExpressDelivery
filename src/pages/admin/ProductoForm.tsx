@@ -56,6 +56,14 @@ function EditarProductoPagina({ codigo }: { codigo: string }) {
 
 export function ProductoEditar() {
   const { codigo = '' } = useParams()
+  const { cargando } = useProductos()
 
+  if (cargando) {
+    return (
+      <Marco titulo="Editar producto">
+        <p className="mb-0">Cargando producto...</p>
+      </Marco>
+    )
+  }
   return <EditarProductoPagina key={codigo} codigo={codigo} />
 }

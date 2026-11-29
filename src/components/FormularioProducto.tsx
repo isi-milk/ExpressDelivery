@@ -4,6 +4,7 @@ import { CATEGORIAS } from '../data/datos'
 import { useProductos } from '../hooks/useContextos'
 import { useFormulario } from '../hooks/useFormulario'
 import type { Producto } from '../types'
+import { ErrorApi, mensajeDe } from '../services/api'
 import { validarEntero, validarPrecio, validarSeleccion, validarTexto } from '../utils/validaciones'
 import { Campo } from './Campo'
 import { ResultadoForm, type Resultado } from './ResultadoForm'
@@ -16,13 +17,14 @@ interface Props {
 }
 
 export function FormularioProducto({ productoInicial, soloLectura = false }: Props) {
-  const { productos, guardarProducto } = useProductos()
+  const { guardarProducto } = useProductos()
   const [codigoOriginal, setCodigoOriginal] = useState(productoInicial?.codigo ?? '')
   const [resultado, setResultado] = useState<Resultado | null>(
     soloLectura
       ? { tipo: 'error', mensaje: 'Tu perfil de Vendedor permite ver el detalle, pero no modificar el producto.' }
       : null,
   )
+  const [guardando, setGuardando] = useState(false)
   const modoEdicion = productoInicial !== undefined
 
   const f = useFormulario(
@@ -56,16 +58,13 @@ export function FormularioProducto({ productoInicial, soloLectura = false }: Pro
     onBlur: () => f.tocar(nombre),
   })
 
-  function enviar(evento: FormEvent) {
+  async function enviar(evento: FormEvent) {
     evento.preventDefault()
     if (soloLectura) return
     const v = f.valores
     const extras: Parameters<typeof f.validarTodo>[0] = {}
     if (v.stockCritico.trim() !== '' && v.stock.trim() !== '' && Number(v.stockCritico) > Number(v.stock)) {
       extras.stockCritico = 'El stock critico no puede ser mayor que el stock actual.'
-    }
-    if (productos.some((p) => p.codigo.toUpperCase() === v.codigo.trim().toUpperCase() && p.codigo !== codigoOriginal)) {
-      extras.codigo = 'Ya existe un producto con este codigo.'
     }
     if (!f.validarTodo(extras)) {
       setResultado({ tipo: 'error', mensaje: 'Revisa los campos marcados en rojo antes de guardar.' })
@@ -83,7 +82,16 @@ export function FormularioProducto({ productoInicial, soloLectura = false }: Pro
 
       imagen: productoInicial?.imagen ?? '/assets/img/generico.png',
     }
-    guardarProducto(producto, modoEdicion, codigoOriginal)
+    setGuardando(true)
+    try {
+      await guardarProducto(producto, modoEdicion, codigoOriginal)
+    } catch (error) {
+      if (error instanceof ErrorApi && error.campos.codigo) f.setError('codigo', error.campos.codigo)
+      setResultado({ tipo: 'error', mensaje: mensajeDe(error) })
+      return
+    } finally {
+      setGuardando(false)
+    }
 
     let aviso = 'El producto ' + producto.nombre + ' fue guardado correctamente.'
     if (producto.stockCritico > 0 && producto.stock <= producto.stockCritico) {
@@ -184,7 +192,7 @@ export function FormularioProducto({ productoInicial, soloLectura = false }: Pro
       </div>
 
       <div className="d-flex gap-2">
-        <button type="submit" className="btn btn-ed" disabled={soloLectura}>Guardar producto</button>
+        <button type="submit" className="btn btn-ed" disabled={soloLectura || guardando}>Guardar producto</button>
         <Link to="/admin/productos" className="btn btn-ed-outline">Cancelar</Link>
       </div>
       <ResultadoForm resultado={resultado} />

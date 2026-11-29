@@ -4,7 +4,7 @@ import { CATEGORIAS } from '../data/datos'
 import { useProductos } from '../hooks/useContextos'
 
 export function Productos() {
-  const { productos } = useProductos()
+  const { productos, cargando } = useProductos()
   const [filtro, setFiltro] = useState<string>('TODAS')
 
   const visibles = filtro === 'TODAS' ? productos : productos.filter((p) => p.categoria === filtro)
@@ -33,7 +33,7 @@ export function Productos() {
 
       <div className="row">
         {visibles.length === 0 ? (
-          <p className="text-center py-4">No hay productos en esta categoria.</p>
+          <p className="text-center py-4">{cargando ? 'Cargando productos...' : 'No hay productos en esta categoria.'}</p>
         ) : (
           visibles.map((producto) => (
             <div className="col-12 col-sm-6 col-lg-3 mb-4" key={producto.codigo}>

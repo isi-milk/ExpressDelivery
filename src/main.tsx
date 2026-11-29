@@ -14,15 +14,15 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <AvisosProvider>
-        <ProductosProvider>
-          <UsuariosProvider>
-            <AuthProvider>
+        <AuthProvider>
+          <ProductosProvider>
+            <UsuariosProvider>
               <CarritoProvider>
                 <App />
               </CarritoProvider>
-            </AuthProvider>
-          </UsuariosProvider>
-        </ProductosProvider>
+            </UsuariosProvider>
+          </ProductosProvider>
+        </AuthProvider>
       </AvisosProvider>
     </BrowserRouter>
   </StrictMode>,

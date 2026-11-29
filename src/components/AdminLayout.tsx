@@ -44,6 +44,9 @@ export function AdminLayout() {
           <p className="titulo-grupo">GENERAL</p>
           <ItemMenu to="/admin" exacto>Dashboard</ItemMenu>
 
+          <p className="titulo-grupo">VENTAS</p>
+          <ItemMenu to="/admin/pedidos">Pedidos</ItemMenu>
+
           <p className="titulo-grupo">CATALOGO</p>
           <ItemMenu to="/admin/productos" excluir="/admin/productos/nuevo">Productos</ItemMenu>
           {esAdmin && <ItemMenu to="/admin/productos/nuevo">Nuevo producto</ItemMenu>}

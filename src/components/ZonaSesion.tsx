@@ -19,6 +19,9 @@ export function ZonaSesion() {
             <span className="me-3">
               Hola, <strong>{sesion.nombre}</strong> ({sesion.tipoUsuario})
             </span>
+            <Link to="/mis-pedidos" className="me-3">
+              Mis pedidos
+            </Link>
             {sesion.tipoUsuario !== 'Cliente' && (
               <Link to="/admin" className="me-3">
                 Panel de administracion
